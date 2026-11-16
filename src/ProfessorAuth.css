@@ -1,0 +1,269 @@
+
+/* ========================================
+   DESENVOLVE+ — ÁREA DA PROFESSORA
+   Layout profissional e responsivo
+======================================== */
+
+.prof-auth {
+  min-height: 75vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 20px;
+  background: linear-gradient(135deg, #f2f6f1 0%, #e8f0e9 100%);
+  box-sizing: border-box;
+}
+
+.prof-auth-card {
+  width: 100%;
+  max-width: 490px;
+  padding: 42px 40px;
+  background: #ffffff;
+  border: 1px solid #e4ebe4;
+  border-radius: 22px;
+  box-shadow: 0 14px 40px rgba(28, 62, 47, 0.10);
+  box-sizing: border-box;
+  animation: profAuthEntrada 0.35s ease;
+}
+
+/* Logo */
+
+.prof-auth-logo {
+  margin-bottom: 8px;
+  font-size: 27px;
+}
+
+.prof-auth-card h1 {
+  margin: 0 0 8px;
+  color: #244b3b;
+  font-size: 30px;
+  font-weight: 750;
+  letter-spacing: -1px;
+}
+
+.prof-auth-card h2 {
+  margin: 22px 0 10px;
+  color: #263c32;
+  font-size: 23px;
+  font-weight: 650;
+}
+
+.prof-auth-card > p {
+  margin: 0 0 30px;
+  color: #718078;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* Formulário */
+
+.prof-auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prof-auth-card label {
+  margin-top: 10px;
+  color: #344b40;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.prof-auth-card input {
+  width: 100%;
+  min-height: 51px;
+  padding: 0 16px;
+  border: 1px solid #dce5dd;
+  border-radius: 11px;
+  outline: none;
+  background: #fbfdfb;
+  color: #263b31;
+  font-size: 15px;
+  box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.prof-auth-card input::placeholder {
+  color: #a1ada5;
+}
+
+.prof-auth-card input:focus {
+  border-color: #34785b;
+  box-shadow: 0 0 0 3px rgba(52, 120, 91, 0.12);
+  background: #ffffff;
+}
+
+/* Campo de senha e botão de visualização */
+
+.prof-auth-senha {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.prof-auth-senha input {
+  width: 100%;
+  padding-right: 55px;
+}
+
+.prof-auth-senha .prof-auth-olho {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #204d3b;
+
+  font-size: 18px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.prof-auth-senha .prof-auth-olho:hover {
+  background: #edf4ef;
+}
+
+.prof-auth-senha .prof-auth-olho:focus-visible {
+  outline: 2px solid #34785b;
+  outline-offset: 2px;
+}
+
+/* Botão principal */
+
+.prof-auth-card form button[type="submit"] {
+  min-height: 53px;
+  margin-top: 20px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 11px;
+  background: #204d3b;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.prof-auth-card form button[type="submit"]:hover:not(:disabled) {
+  background: #173c2e;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 15px rgba(32, 77, 59, 0.18);
+}
+
+.prof-auth-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Links e ações secundárias */
+
+.prof-auth-link {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 10px;
+  border: none;
+  background: transparent;
+  color: #34785b;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.prof-auth-link:hover:not(:disabled) {
+  color: #173c2e;
+  text-decoration: underline;
+}
+
+/* Alternativa entre login e cadastro */
+
+.prof-auth-alternativa {
+  margin-top: 20px;
+  text-align: center;
+  color: #718078;
+  font-size: 14px;
+}
+
+.prof-auth-alternativa .prof-auth-link {
+  margin-top: 5px;
+}
+
+/* Mensagens */
+
+.prof-auth-mensagem {
+  margin: 20px 0 8px !important;
+  padding: 14px 16px;
+  border-radius: 10px;
+  font-size: 13px !important;
+  line-height: 1.6 !important;
+}
+
+.prof-auth-mensagem.sucesso {
+  border: 1px solid #c8e6d2;
+  background: #edf8f0;
+  color: #24623b;
+}
+
+.prof-auth-mensagem.erro {
+  border: 1px solid #f0cccc;
+  background: #fff1f1;
+  color: #a33333;
+}
+
+.prof-auth-mensagem.info {
+  border: 1px solid #d5e4ef;
+  background: #f0f6fb;
+  color: #315b78;
+}
+
+/* Animação */
+
+@keyframes profAuthEntrada {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Celulares */
+
+@media (max-width: 600px) {
+  .prof-auth {
+    min-height: 70vh;
+    padding: 28px 14px;
+  }
+
+  .prof-auth-card {
+    padding: 30px 22px;
+    border-radius: 17px;
+  }
+
+  .prof-auth-card h1 {
+    font-size: 26px;
+  }
+
+  .prof-auth-card h2 {
+    font-size: 21px;
+  }
+}

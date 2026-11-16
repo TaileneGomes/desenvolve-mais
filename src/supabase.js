@@ -14,7 +14,8 @@ const env = import.meta.env ?? {};
 export const SUPABASE_URL = env.VITE_SUPABASE_URL || PADRAO_URL;
 const CHAVE = env.VITE_SUPABASE_PUBLISHABLE_KEY || PADRAO_CHAVE;
 
-// Sem sessão de login: o app é anônimo e só INSERE feedbacks.
+// Sem sessão de login: o app é anônimo e só INSERE feedbacks// O cliente atende áreas públicas e áreas autenticadas.
+// A autorização de acesso aos dados é controlada pelo RLS no Supabase.
 
 export const supabase = createClient(SUPABASE_URL, CHAVE, {
   auth: {

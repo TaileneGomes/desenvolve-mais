@@ -2,7 +2,11 @@
 import { useEffect, useState } from "react";
 import { styles } from "../estilos.js";
 import { supabase } from "../supabase.js";
-import { enviarFeedback, TIPOS, LIMITES } from "../feedback.js";
+import {
+  TIPOS,
+  LIMITES,
+  enviarFeedback
+} from "../feedback.js";
 
 export default function FeedbackPage() {
   const [nome, setNome] = useState("");

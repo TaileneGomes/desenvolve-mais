@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
+import "./ProfessorAuth.css";
 
 const FAIXAS = [
   { value: "6-11m", label: "6 meses a 1 ano" },
@@ -58,14 +59,21 @@ function normalizarDia(dia, indice) {
 export default function Admin({ onVoltar }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [mostrarSenha, setMostrarSenha] = useState(false);
+
   const [usuario, setUsuario] = useState(null);
   const [mensagem, setMensagem] = useState("");
   const [carregando, setCarregando] = useState(false);
+
   const [atividades, setAtividades] = useState([]);
   const [form, setForm] = useState(NOVO_FORM());
   const [salvando, setSalvando] = useState(false);
+
   const [feedbacks, setFeedbacks] = useState([]);
   const [carregandoFeedbacks, setCarregandoFeedbacks] = useState(false);
+
+  const [professoras, setProfessoras] = useState([]);
+  const [carregandoProfessoras, setCarregandoProfessoras] = useState(false);
 
   const estiloInput = {
     display: "block",
@@ -85,6 +93,7 @@ export default function Admin({ onVoltar }) {
     cursor: "pointer",
   };
 
+  // LOGIN ADMINISTRATIVO
   async function entrar(e) {
     e.preventDefault();
     setCarregando(true);
@@ -119,6 +128,7 @@ export default function Admin({ onVoltar }) {
       }
 
       setUsuario(data.user);
+      setSenha("");
     } catch (erro) {
       setMensagem("Erro ao entrar: " + erro.message);
     } finally {
@@ -126,6 +136,7 @@ export default function Admin({ onVoltar }) {
     }
   }
 
+  // CARREGAR ATIVIDADES
   async function carregarAtividades() {
     setMensagem("Carregando atividades...");
 
@@ -146,18 +157,71 @@ export default function Admin({ onVoltar }) {
     setMensagem("");
   }
 
+  // CARREGAR CADASTROS DE PROFESSORAS
+  async function carregarProfessoras() {
+    setCarregandoProfessoras(true);
+
+    const { data, error } = await supabase
+      .from("professoras")
+      .select("user_id, nome, email, escola, status")
+      .order("nome", { ascending: true });
+
+    if (error) {
+      setMensagem("Erro ao carregar professoras: " + error.message);
+    } else {
+      setProfessoras(data || []);
+    }
+
+    setCarregandoProfessoras(false);
+  }
+
+  // APROVAR OU REJEITAR PROFESSORA
+  async function atualizarStatusProfessora(professora, novoStatus) {
+    const acao = novoStatus === "aprovada" ? "aprovar" : "rejeitar";
+
+    const confirmar = window.confirm(
+      `Deseja ${acao} o cadastro de ${professora.nome || professora.email}?`
+    );
+
+    if (!confirmar) return;
+
+    const { error } = await supabase
+      .from("professoras")
+      .update({ status: novoStatus })
+      .eq("user_id", professora.user_id);
+
+    if (error) {
+      setMensagem("Erro ao atualizar cadastro: " + error.message);
+      return;
+    }
+
+    setMensagem(
+      novoStatus === "aprovada"
+        ? "Professora aprovada. Ela já pode acessar a área da professora."
+        : "Cadastro rejeitado."
+    );
+
+    await carregarProfessoras();
+  }
+
+  // CARREGAR DADOS APÓS LOGIN
   useEffect(() => {
     if (usuario) {
       carregarAtividades();
       carregarFeedbacks();
+      carregarProfessoras();
     }
   }, [usuario]);
 
+  // CARREGAR FEEDBACKS
   async function carregarFeedbacks() {
     setCarregandoFeedbacks(true);
+
     const { data, error } = await supabase
       .from("feedbacks")
-      .select("id, nome_professora, feedback, criado_em, tipo_feedback, avaliacao, atividade, publicado, status")
+      .select(
+        "id, nome_professora, feedback, criado_em, tipo_feedback, avaliacao, atividade, publicado, status"
+      )
       .order("criado_em", { ascending: false });
 
     if (error) {
@@ -165,14 +229,20 @@ export default function Admin({ onVoltar }) {
     } else {
       setFeedbacks(data || []);
     }
+
     setCarregandoFeedbacks(false);
   }
 
+  // MODERAR FEEDBACK
   async function moderarFeedback(item, novoStatus) {
     const aprovado = novoStatus === "aprovado";
+
     const { error } = await supabase
       .from("feedbacks")
-      .update({ status: novoStatus, publicado: aprovado })
+      .update({
+        status: novoStatus,
+        publicado: aprovado,
+      })
       .eq("id", item.id);
 
     if (error) {
@@ -187,9 +257,11 @@ export default function Admin({ onVoltar }) {
           ? "Feedback rejeitado e mantido oculto."
           : "Feedback voltou para pendente."
     );
+
     await carregarFeedbacks();
   }
 
+  // EDITAR ATIVIDADE
   function editarAtividade(item) {
     const dias = Array.isArray(item.dias) && item.dias.length
       ? item.dias.map((dia, indice) =>
@@ -211,6 +283,7 @@ export default function Admin({ onVoltar }) {
     });
   }
 
+  // ATUALIZAR CAMPO DO FORMULÁRIO
   function atualizarCampo(campo, valor) {
     setForm((atual) => ({
       ...atual,
@@ -218,6 +291,7 @@ export default function Admin({ onVoltar }) {
     }));
   }
 
+  // ATUALIZAR DIA
   function atualizarDia(indice, campo, valor) {
     setForm((atual) => ({
       ...atual,
@@ -229,6 +303,7 @@ export default function Admin({ onVoltar }) {
     }));
   }
 
+  // ATUALIZAR PASSOS DA ATIVIDADE
   function atualizarPassos(indice, valor) {
     atualizarDia(
       indice,
@@ -237,6 +312,7 @@ export default function Admin({ onVoltar }) {
     );
   }
 
+  // SALVAR PLANEJAMENTO
   async function salvar(e) {
     e.preventDefault();
     setSalvando(true);
@@ -302,6 +378,7 @@ export default function Admin({ onVoltar }) {
     }
   }
 
+  // PUBLICAR OU DESPUBLICAR ATIVIDADE
   async function alterarPublicacao(item) {
     const { error } = await supabase
       .from("atividades_semanais")
@@ -327,6 +404,7 @@ export default function Admin({ onVoltar }) {
     await carregarAtividades();
   }
 
+  // EXCLUIR ATIVIDADE
   async function excluir(item) {
     const confirmar = window.confirm(
       `Excluir o planejamento "${item.titulo}"? ` +
@@ -353,6 +431,7 @@ export default function Admin({ onVoltar }) {
     await carregarAtividades();
   }
 
+  // SAIR DO PAINEL
   async function sair() {
     const { error } = await supabase.auth.signOut();
 
@@ -364,71 +443,101 @@ export default function Admin({ onVoltar }) {
     setUsuario(null);
     setEmail("");
     setSenha("");
+    setMostrarSenha(false);
     setAtividades([]);
+    setProfessoras([]);
+    setFeedbacks([]);
     setForm(NOVO_FORM());
     setMensagem("");
   }
 
+  // TELA DE LOGIN ADMINISTRATIVO
   if (!usuario) {
     return (
-      <section
-        style={{
-          maxWidth: 420,
-          margin: "30px auto",
-        }}
-      >
-        <h2>Área administrativa</h2>
-        <p>Entre com seu usuário administrador.</p>
+      <main className="prof-auth">
+        <section className="prof-auth-card">
+          <div className="prof-auth-logo">🌱</div>
 
-        <form onSubmit={entrar}>
-          <label htmlFor="admin-email">E-mail</label>
-          <input
-            id="admin-email"
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={estiloInput}
-          />
+          <h1>Desenvolve+</h1>
 
-          <label htmlFor="admin-senha">Senha</label>
-          <input
-            id="admin-senha"
-            type="password"
-            autoComplete="current-password"
-            value={senha}
-            onChange={(e) => setSenha(e.target.value)}
-            required
-            style={estiloInput}
-          />
+          <h2>Área administrativa</h2>
 
-          <button
-            type="submit"
-            disabled={carregando}
-            style={estiloBotao}
-          >
-            {carregando ? "Entrando..." : "Entrar"}
-          </button>
-        </form>
+          <p>
+            Acesse o painel de administração da plataforma.
+          </p>
 
-        {mensagem && (
-          <p role="alert">{mensagem}</p>
-        )}
+          <form onSubmit={entrar}>
+            <label htmlFor="admin-email">
+              E-mail administrativo
+            </label>
 
-        {onVoltar && (
-          <button
-            type="button"
-            onClick={onVoltar}
-            style={estiloBotao}
-          >
-            Voltar ao aplicativo
-          </button>
-        )}
-      </section>
+            <input
+              id="admin-email"
+              type="email"
+              autoComplete="username"
+              placeholder="Seu e-mail"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+
+            <label htmlFor="admin-senha">
+              Senha
+            </label>
+
+            <div className="prof-auth-senha">
+              <input
+                id="admin-senha"
+                type={mostrarSenha ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Digite sua senha"
+                value={senha}
+                onChange={(e) => setSenha(e.target.value)}
+                required
+              />
+
+              <button
+                type="button"
+                className="prof-auth-olho"
+                onClick={() => setMostrarSenha((atual) => !atual)}
+                aria-label={
+                  mostrarSenha ? "Ocultar senha" : "Mostrar senha"
+                }
+                title={mostrarSenha ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {mostrarSenha ? "🙈" : "👁️"}
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={carregando}
+            >
+              {carregando ? "Entrando..." : "Entrar no painel →"}
+            </button>
+          </form>
+
+          {mensagem && (
+            <p className="prof-auth-mensagem erro" role="alert">
+              {mensagem}
+            </p>
+          )}
+
+          {onVoltar && (
+            <button
+              type="button"
+              className="prof-auth-link"
+              onClick={onVoltar}
+            >
+              ← Voltar ao aplicativo
+            </button>
+          )}
+        </section>
+      </main>
     );
   }
 
+  // PAINEL ADMINISTRATIVO
   return (
     <section
       style={{
@@ -444,6 +553,101 @@ export default function Admin({ onVoltar }) {
         <p role="status">{mensagem}</p>
       )}
 
+      {/* CADASTRO E APROVAÇÃO DE PROFESSORAS */}
+      <section style={{ margin: "24px 0" }}>
+        <h3>
+          Cadastro de professoras ({professoras.length})
+        </h3>
+
+        <p>
+          Aprove os cadastros para liberar o acesso
+          individual à área da professora.
+        </p>
+
+        <button
+          type="button"
+          onClick={carregarProfessoras}
+          disabled={carregandoProfessoras}
+          style={estiloBotao}
+        >
+          {carregandoProfessoras
+            ? "Atualizando..."
+            : "Atualizar cadastros"}
+        </button>
+
+        {!carregandoProfessoras &&
+          professoras.length === 0 && (
+            <p>Nenhum cadastro de professora encontrado.</p>
+          )}
+
+        {professoras.map((professora) => {
+          const status = String(
+            professora.status || "pendente"
+          ).toLowerCase();
+
+          const pendente = status === "pendente";
+
+          return (
+            <article
+              key={professora.user_id}
+              style={{
+                border: "1px solid #d6dfd8",
+                borderRadius: 10,
+                padding: 14,
+                margin: "12px 0",
+              }}
+            >
+              <strong>
+                {professora.nome || "Nome não informado"}
+              </strong>
+
+              <p>
+                E-mail: {professora.email || "Não informado"}
+              </p>
+
+              <p>
+                Escola: {professora.escola || "Não informada"}
+              </p>
+
+              <p>Status: {status}</p>
+
+              {pendente && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      atualizarStatusProfessora(
+                        professora,
+                        "aprovada"
+                      )
+                    }
+                    style={estiloBotao}
+                  >
+                    Aprovar cadastro
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      atualizarStatusProfessora(
+                        professora,
+                        "rejeitada"
+                      )
+                    }
+                    style={estiloBotao}
+                  >
+                    Rejeitar cadastro
+                  </button>
+                </>
+              )}
+            </article>
+          );
+        })}
+      </section>
+
+      <hr style={{ margin: "28px 0" }} />
+
+      {/* FORMULÁRIO DE PLANEJAMENTO */}
       <form onSubmit={salvar}>
         <h3>
           {form.id
@@ -452,6 +656,7 @@ export default function Admin({ onVoltar }) {
         </h3>
 
         <label>Faixa etária</label>
+
         <select
           value={form.faixa_etaria}
           onChange={(e) =>
@@ -470,6 +675,7 @@ export default function Admin({ onVoltar }) {
         </select>
 
         <label>Número da semana</label>
+
         <input
           type="number"
           min="1"
@@ -482,6 +688,7 @@ export default function Admin({ onVoltar }) {
         />
 
         <label>Título do planejamento</label>
+
         <input
           required
           value={form.titulo}
@@ -492,6 +699,7 @@ export default function Admin({ onVoltar }) {
         />
 
         <label>Foco pedagógico</label>
+
         <textarea
           required
           value={form.foco}
@@ -503,6 +711,7 @@ export default function Admin({ onVoltar }) {
         />
 
         <label>Duração sugerida</label>
+
         <input
           value={form.duracao}
           onChange={(e) =>
@@ -513,6 +722,7 @@ export default function Admin({ onVoltar }) {
         />
 
         <label>Dica pedagógica</label>
+
         <textarea
           value={form.dica}
           onChange={(e) =>
@@ -523,6 +733,7 @@ export default function Admin({ onVoltar }) {
         />
 
         <label>Atenção / segurança</label>
+
         <textarea
           value={form.atencao}
           onChange={(e) =>
@@ -547,6 +758,7 @@ export default function Admin({ onVoltar }) {
             <legend>{DIAS[i]}</legend>
 
             <label>Nome da atividade</label>
+
             <input
               required
               value={dia.nome || ""}
@@ -557,6 +769,7 @@ export default function Admin({ onVoltar }) {
             />
 
             <label>Objetivo</label>
+
             <textarea
               value={dia.objetivo || ""}
               onChange={(e) =>
@@ -571,6 +784,7 @@ export default function Admin({ onVoltar }) {
             />
 
             <label>Materiais</label>
+
             <textarea
               value={dia.materiais || ""}
               onChange={(e) =>
@@ -587,6 +801,7 @@ export default function Admin({ onVoltar }) {
             <label>
               Como brincar (um passo por linha)
             </label>
+
             <textarea
               value={(dia.comoBrincar || []).join("\n")}
               onChange={(e) =>
@@ -597,6 +812,7 @@ export default function Admin({ onVoltar }) {
             />
 
             <label>O que desenvolve</label>
+
             <textarea
               value={dia.desenvolve || ""}
               onChange={(e) =>
@@ -653,6 +869,7 @@ export default function Admin({ onVoltar }) {
 
       <hr style={{ margin: "28px 0" }} />
 
+      {/* LISTA DE PLANEJAMENTOS */}
       <h3>
         Planejamentos cadastrados ({atividades.length})
       </h3>
@@ -722,15 +939,23 @@ export default function Admin({ onVoltar }) {
 
       <hr style={{ margin: "28px 0" }} />
 
+      {/* MODERAÇÃO DE FEEDBACKS */}
       <h3>Moderação de feedbacks ({feedbacks.length})</h3>
-      <p>Somente feedbacks aprovados devem ficar visíveis no aplicativo público.</p>
+
+      <p>
+        Somente feedbacks aprovados devem ficar visíveis
+        no aplicativo público.
+      </p>
+
       <button
         type="button"
         onClick={carregarFeedbacks}
         disabled={carregandoFeedbacks}
         style={estiloBotao}
       >
-        {carregandoFeedbacks ? "Atualizando..." : "Atualizar feedbacks"}
+        {carregandoFeedbacks
+          ? "Atualizando..."
+          : "Atualizar feedbacks"}
       </button>
 
       {!carregandoFeedbacks && feedbacks.length === 0 && (
@@ -747,18 +972,33 @@ export default function Admin({ onVoltar }) {
             margin: "12px 0",
           }}
         >
-          <strong>{item.nome_professora || "Nome não informado"}</strong>
+          <strong>
+            {item.nome_professora || "Nome não informado"}
+          </strong>
+
           <p>{item.feedback}</p>
+
           <p>
-            Tipo: {item.tipo_feedback || "Não informado"} · Avaliação: {item.avaliacao ?? "Não informada"}/5
+            Tipo: {item.tipo_feedback || "Não informado"} ·
+            Avaliação: {item.avaliacao ?? "Não informada"}/5
           </p>
-          {item.atividade && <p>Atividade: {item.atividade}</p>}
+
+          {item.atividade && (
+            <p>Atividade: {item.atividade}</p>
+          )}
+
           <p>
-            Recebido em: {item.criado_em ? new Date(item.criado_em).toLocaleString("pt-BR") : "Data não informada"}
+            Recebido em:{" "}
+            {item.criado_em
+              ? new Date(item.criado_em).toLocaleString("pt-BR")
+              : "Data não informada"}
           </p>
+
           <p>
-            Status: {item.status || (item.publicado ? "aprovado" : "pendente")}
+            Status:{" "}
+            {item.status || (item.publicado ? "aprovado" : "pendente")}
           </p>
+
           <button
             type="button"
             onClick={() => moderarFeedback(item, "aprovado")}
@@ -766,6 +1006,7 @@ export default function Admin({ onVoltar }) {
           >
             Aprovar e publicar
           </button>
+
           <button
             type="button"
             onClick={() => moderarFeedback(item, "rejeitado")}
@@ -773,6 +1014,7 @@ export default function Admin({ onVoltar }) {
           >
             Rejeitar
           </button>
+
           {(item.status === "aprovado" || item.publicado) && (
             <button
               type="button"
@@ -787,6 +1029,7 @@ export default function Admin({ onVoltar }) {
 
       <hr style={{ margin: "28px 0" }} />
 
+      {/* SAIR E VOLTAR */}
       <button
         type="button"
         onClick={sair}

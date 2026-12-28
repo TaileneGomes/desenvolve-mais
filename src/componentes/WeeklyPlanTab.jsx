@@ -16,7 +16,7 @@ export default function WeeklyPlanTab({ planoKey }) {
 
       const { data, error } = await supabase
         .from("atividades_semanais")
-        .select("*")
+        .select("id, faixa_etaria, semana, titulo, foco, duracao, dica, atencao, dias, publicado")
         .eq("faixa_etaria", planoKey)
         .eq("publicado", true)
         .order("semana", { ascending: false })
@@ -25,7 +25,7 @@ export default function WeeklyPlanTab({ planoKey }) {
       if (!ativo) return;
 
       if (error) {
-        console.error("Erro ao carregar planejamento:", error.message);
+        console.error("Erro ao carregar planejamento:", error.code || "sem código");
         setPlanoBanco(null);
       } else {
         setPlanoBanco(data?.[0] ?? null);

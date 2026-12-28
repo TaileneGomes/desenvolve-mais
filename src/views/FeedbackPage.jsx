@@ -7,6 +7,7 @@ import {
   LIMITES,
   enviarFeedback
 } from "../feedback.js";
+import { nomePublico } from "../privacidade.js";
 
 export default function FeedbackPage() {
   const [nome, setNome] = useState("");
@@ -32,7 +33,7 @@ export default function FeedbackPage() {
       .order("criado_em", { ascending: false });
 
     if (error) {
-      console.error("Erro ao carregar feedbacks:", error);
+      console.error("Erro ao carregar feedbacks:", error?.code || "sem código");
       setErroFeedbacks("Não foi possível carregar os feedbacks aprovados.");
       setFeedbacks([]);
     } else {
@@ -81,7 +82,8 @@ export default function FeedbackPage() {
         <div style={styles.devCardText}>
           Sua opinião ajuda a melhorar o Desenvolve+. Seu nome e seu
           comentário são enviados para a equipe do aplicativo. Os comentários
-          só aparecem publicamente depois da aprovação da equipe.
+          só aparecem publicamente depois da aprovação da equipe, e apenas
+          com o seu primeiro nome. Não escreva dados de crianças no comentário.
         </div>
 
         <label style={styles.label} htmlFor="feedback-nome">
@@ -209,7 +211,7 @@ export default function FeedbackPage() {
                 background: "#ffffff",
               }}
             >
-              <strong>{item.nome_professora}</strong>
+              <strong>{nomePublico(item.nome_professora)}</strong>
 
               <p style={{ margin: "10px 0" }}>{item.feedback}</p>
 

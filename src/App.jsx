@@ -12,6 +12,7 @@ import FeedbackPage from "./views/FeedbackPage.jsx";
 import Admin from "./Admin.jsx";
 import ProfessorAuth from "./ProfessorAuth.jsx";
 import ProfessorDashboard from "./ProfessorDashboard.jsx";
+import PrivacidadePage from "./views/PrivacidadePage.jsx";
 
 import { supabase } from "./supabase.js";
 
@@ -21,9 +22,11 @@ export default function App() {
   const [view, setView] = useState(() => {
     const parametros = new URLSearchParams(window.location.search);
 
-    return parametros.get("recuperar-senha") === "1"
-      ? "professora"
-      : "conceito";
+    if (parametros.get("recuperar-senha") === "1") return "professora";
+    // Área admin fora do menu público (proteção real: login + RLS).
+    if (parametros.get("admin") === "1") return "admin";
+    if (parametros.get("privacidade") === "1") return "privacidade";
+    return "conceito";
   });
 
   const [faixaKey, setFaixaKey] = useState("6-11m");
@@ -62,13 +65,13 @@ export default function App() {
       key: "professora",
       label: "Área da Professora",
       icon: "👩‍🏫"
-    },
-    {
-      key: "admin",
-      label: "Admin",
-      icon: "🔐"
     }
   ];
+
+  const titulos = {
+    admin: "Área administrativa",
+    privacidade: "Privacidade"
+  };
 
   // Encerra a sessão da professora.
   async function sairProfessora() {
@@ -82,7 +85,7 @@ export default function App() {
       setProfessora(null);
       setView("conceito");
     } catch (error) {
-      console.error("Erro ao sair da Área da Professora:", error);
+      console.error("Erro ao sair da Área da Professora:", error?.code || "sem código");
       alert("Não foi possível encerrar a sessão. Tente novamente.");
     }
   }
@@ -94,7 +97,7 @@ export default function App() {
     const userId = dados?.user_id;
 
     if (!userId || typeof userId !== "string") {
-      console.error("Dados da professora inválidos:", dados);
+      console.error("Dados da professora inválidos.");
 
       setProfessora(null);
       alert(
@@ -182,7 +185,7 @@ export default function App() {
           {view !== "feedback" && view !== "professora" && (
             <div style={{ marginBottom: 18 }}>
               <div style={styles.pageTitle}>
-                {nav.find(n => n.key === view)?.label}
+                {nav.find(n => n.key === view)?.label || titulos[view] || "Desenvolve+"}
               </div>
 
               <div style={styles.pageSub}>
@@ -323,6 +326,11 @@ export default function App() {
             <FeedbackPage />
           )}
 
+          {/* PRIVACIDADE */}
+          {view === "privacidade" && (
+            <PrivacidadePage />
+          )}
+
           {/* ÁREA ADMINISTRATIVA */}
           {view === "admin" && (
             <Admin
@@ -340,6 +348,7 @@ export default function App() {
             ) : (
               <ProfessorAuth
                 onAcessoLiberado={acessarPainel}
+                onAbrirPrivacidade={() => setView("privacidade")}
               />
             )
           )}
@@ -353,6 +362,14 @@ export default function App() {
         <div style={{ marginTop: 4 }}>
           Desenvolvimento do aplicativo: Tailene Gomes.
         </div>
+
+        <button
+          type="button"
+          style={styles.linkBtn}
+          onClick={() => setView("privacidade")}
+        >
+          Privacidade
+        </button>
       </footer>
     </div>
   );

@@ -142,7 +142,7 @@ export default function Admin({ onVoltar }) {
 
     const { data, error } = await supabase
       .from("atividades_semanais")
-      .select("*")
+      .select("id, faixa_etaria, semana, titulo, foco, duracao, dica, atencao, dias, publicado, atualizado_em")
       .order("faixa_etaria")
       .order("semana");
 

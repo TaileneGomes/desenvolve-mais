@@ -16,11 +16,16 @@ dados de outro é o RLS, não o código da tela.
       feedback; permissões TRUNCATE/REFERENCES/TRIGGER para
       anon/authenticated; tabela antiga `atividades` residual; quatro
       gatilhos redundantes de cadastro de professora.
-- [ ] Fazer backup/exportação antes de mudar regras.
-- [ ] Rodar `supabase/ajustes-seguranca.sql` (correções mínimas do
-      diagnóstico) e testar com contas fictícias: visitante,
-      professora pendente, professora aprovada (tentar ler criança de
-      outra conta deve falhar) e admin (não deve ler fichas).
+- [x] Fazer backup/exportação antes de mudar regras. Feito em
+      2026-12-28 (CSV das tabelas, guardados fora do repositório).
+- [x] Rodar `supabase/ajustes-seguranca.sql` (correções mínimas do
+      diagnóstico). Aplicado em 2026-12-28 e conferido: política de
+      feedback sem moderação removida, DELETE liberado para
+      alunos/fichas/feedback, TRUNCATE revogado, um gatilho de
+      cadastro restante.
+- [ ] Testar com contas fictícias: visitante, professora pendente,
+      professora aprovada (tentar ler criança de outra conta deve
+      falhar) e admin (não deve ler fichas).
       `supabase/seguranca-rls.sql` fica como referência de conjunto
       completo de políticas, caso um dia seja preciso recriar tudo.
 - [x] Confirmar que existe trigger criando a linha em

@@ -7,14 +7,26 @@ dados de outro é o RLS, não o código da tela.
 
 ## Banco de dados (Supabase)
 
-- [ ] Rodar `supabase/diagnostico-seguranca.sql` (somente leitura) e
-      revisar políticas/permissões atuais.
+- [x] Rodar `supabase/diagnostico-seguranca.sql` (somente leitura) e
+      revisar políticas/permissões atuais. Feito em 2026-12-28: RLS
+      ligado nas 6 tabelas; professora só acessa as próprias
+      crianças/fichas e só aprovada; admin não acessa fichas.
+      Problemas encontrados: política antiga de feedback permitia
+      publicar sem moderação; faltava DELETE de crianças/fichas e de
+      feedback; permissões TRUNCATE/REFERENCES/TRIGGER para
+      anon/authenticated; tabela antiga `atividades` residual; quatro
+      gatilhos redundantes de cadastro de professora.
 - [ ] Fazer backup/exportação antes de mudar regras.
-- [ ] Rodar `supabase/seguranca-rls.sql` e testar com contas fictícias:
-      visitante, professora pendente, professora aprovada (tentar ler
-      criança de outra conta deve falhar) e admin (não deve ler fichas).
-- [ ] Confirmar que existe trigger criando a linha em
+- [ ] Rodar `supabase/ajustes-seguranca.sql` (correções mínimas do
+      diagnóstico) e testar com contas fictícias: visitante,
+      professora pendente, professora aprovada (tentar ler criança de
+      outra conta deve falhar) e admin (não deve ler fichas).
+      `supabase/seguranca-rls.sql` fica como referência de conjunto
+      completo de políticas, caso um dia seja preciso recriar tudo.
+- [x] Confirmar que existe trigger criando a linha em
       `public.professoras` no cadastro, sempre com status pendente.
+      Confirmado em 2026-12-28 (quatro gatilhos equivalentes; o
+      script de ajustes mantém um).
 - [ ] Nunca colocar a chave *secret*/service_role no código, no `.env`
       versionado ou no navegador. Se ela já vazou algum dia, rotacionar.
 - [ ] Projeto pausado por inatividade: reativar e conferir se os dados

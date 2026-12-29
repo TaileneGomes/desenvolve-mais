@@ -74,6 +74,9 @@ export default function Admin({ onVoltar }) {
 
   const [professoras, setProfessoras] = useState([]);
   const [carregandoProfessoras, setCarregandoProfessoras] = useState(false);
+  const [filtroProfessoras, setFiltroProfessoras] = useState("pendentes");
+  const [buscaProfessoras, setBuscaProfessoras] = useState("");
+  const [diasAbertos, setDiasAbertos] = useState([true, false, false, false, false]);
 
   const estiloInput = {
     display: "block",
@@ -142,7 +145,7 @@ export default function Admin({ onVoltar }) {
 
     const { data, error } = await supabase
       .from("atividades_semanais")
-      .select("*")
+      .select("id, faixa_etaria, semana, titulo, foco, duracao, dica, atencao, dias, publicado, atualizado_em")
       .order("faixa_etaria")
       .order("semana");
 
@@ -177,7 +180,14 @@ export default function Admin({ onVoltar }) {
 
   // APROVAR OU REJEITAR PROFESSORA
   async function atualizarStatusProfessora(professora, novoStatus) {
-    const acao = novoStatus === "aprovada" ? "aprovar" : "rejeitar";
+    const acao =
+      novoStatus === "aprovada"
+        ? "aprovar"
+        : ["aprovada", "aprovado"].includes(
+              String(professora.status || "").toLowerCase()
+            )
+          ? "revogar o acesso de"
+          : "rejeitar";
 
     const confirmar = window.confirm(
       `Deseja ${acao} o cadastro de ${professora.nome || professora.email}?`
@@ -185,22 +195,64 @@ export default function Admin({ onVoltar }) {
 
     if (!confirmar) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("professoras")
       .update({ status: novoStatus })
-      .eq("user_id", professora.user_id);
+      .eq("user_id", professora.user_id)
+      .select("user_id, status");
 
     if (error) {
       setMensagem("Erro ao atualizar cadastro: " + error.message);
       return;
     }
 
+    if (!data?.length) {
+      setMensagem(
+        "O banco não atualizou o cadastro. Confira se sua conta continua como administradora e tente novamente."
+      );
+      return;
+    }
+
     setMensagem(
       novoStatus === "aprovada"
         ? "Professora aprovada. Ela já pode acessar a área da professora."
-        : "Cadastro rejeitado."
+        : acao.startsWith("revogar")
+          ? "Acesso revogado. O cadastro ficou como rejeitado."
+          : "Cadastro rejeitado."
     );
 
+    await carregarProfessoras();
+  }
+
+  // EXCLUIR CADASTRO DE PROFESSORA
+  async function excluirProfessora(professora) {
+    const confirmar = window.confirm(
+      `Excluir definitivamente o cadastro de ${professora.nome || professora.email}? ` +
+        "Isso remove o cadastro da lista e a pessoa perde o acesso à área da professora. " +
+        "A conta de login continua existindo no Supabase Auth."
+    );
+
+    if (!confirmar) return;
+
+    const { data, error } = await supabase
+      .from("professoras")
+      .delete()
+      .eq("user_id", professora.user_id)
+      .select("user_id");
+
+    if (error) {
+      setMensagem("Erro ao excluir cadastro: " + error.message);
+      return;
+    }
+
+    if (!data?.length) {
+      setMensagem(
+        "O banco não excluiu o cadastro. Confira se o ajuste de exclusão já foi aplicado no Supabase."
+      );
+      return;
+    }
+
+    setMensagem("Cadastro excluído.");
     await carregarProfessoras();
   }
 
@@ -277,10 +329,33 @@ export default function Admin({ onVoltar }) {
       publicado: Boolean(item.publicado),
     });
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
+    setDiasAbertos(dias.map((dia, i) => i === 0 || !dia.nome));
+    document
+      .getElementById("form-planejamento")
+      ?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  // DUPLICAR PLANEJAMENTO (nova semana a partir de uma existente)
+  function duplicarAtividade(item) {
+    const dias = Array.isArray(item.dias) && item.dias.length
+      ? item.dias.map((dia, indice) => normalizarDia(dia, indice))
+      : DIAS.map(NOVO_DIA);
+    const semanaNumero = Number.parseInt(item.semana, 10);
+
+    setForm({
+      ...NOVO_FORM(),
+      ...item,
+      id: null,
+      semana: Number.isFinite(semanaNumero) ? semanaNumero + 1 : item.semana || 1,
+      titulo: `${item.titulo || "Planejamento"} (cópia)`,
+      dias,
+      publicado: false,
     });
+    setDiasAbertos([true, false, false, false, false]);
+    setMensagem("Cópia criada como rascunho. Ajuste a semana e salve.");
+    document
+      .getElementById("form-planejamento")
+      ?.scrollIntoView({ behavior: "smooth" });
   }
 
   // ATUALIZAR CAMPO DO FORMULÁRIO
@@ -313,8 +388,8 @@ export default function Admin({ onVoltar }) {
   }
 
   // SALVAR PLANEJAMENTO
-  async function salvar(e) {
-    e.preventDefault();
+  async function salvar(e, publicar = null) {
+    e?.preventDefault();
     setSalvando(true);
     setMensagem("");
 
@@ -347,7 +422,7 @@ export default function Admin({ onVoltar }) {
           };
         }),
 
-        publicado: Boolean(form.publicado),
+        publicado: publicar === null ? Boolean(form.publicado) : publicar,
         atualizado_em: new Date().toISOString(),
       };
 
@@ -368,7 +443,12 @@ export default function Admin({ onVoltar }) {
       }
 
       setForm(NOVO_FORM());
-      setMensagem("Planejamento salvo com sucesso!");
+      setDiasAbertos([true, false, false, false, false]);
+      setMensagem(
+        registro.publicado
+          ? "Planejamento salvo e publicado!"
+          : "Rascunho salvo. Ele ainda não aparece para o público."
+      );
 
       await carregarAtividades();
     } catch (erro) {
@@ -575,17 +655,64 @@ export default function Admin({ onVoltar }) {
             : "Atualizar cadastros"}
         </button>
 
+        <div style={{ margin: "10px 0" }}>
+          {[
+            ["pendentes", "Pendentes"],
+            ["aprovadas", "Aprovadas"],
+            ["rejeitadas", "Rejeitadas"],
+            ["todas", "Todas"],
+          ].map(([valor, rotulo]) => (
+            <button
+              key={valor}
+              type="button"
+              onClick={() => setFiltroProfessoras(valor)}
+              style={{
+                ...estiloBotao,
+                fontWeight: filtroProfessoras === valor ? "bold" : "normal",
+                background: filtroProfessoras === valor ? "#dcefe2" : undefined,
+              }}
+            >
+              {rotulo}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="search"
+          placeholder="Buscar por nome, e-mail ou escola"
+          value={buscaProfessoras}
+          onChange={(e) => setBuscaProfessoras(e.target.value)}
+          style={estiloInput}
+        />
+
         {!carregandoProfessoras &&
           professoras.length === 0 && (
             <p>Nenhum cadastro de professora encontrado.</p>
           )}
 
-        {professoras.map((professora) => {
+        {professoras
+          .filter((professora) => {
+            const status = String(professora.status || "pendente").toLowerCase();
+            const noFiltro =
+              filtroProfessoras === "todas" ||
+              (filtroProfessoras === "pendentes" && status === "pendente") ||
+              (filtroProfessoras === "aprovadas" && ["aprovada", "aprovado"].includes(status)) ||
+              (filtroProfessoras === "rejeitadas" && ["rejeitada", "rejeitado"].includes(status));
+            const termo = buscaProfessoras.trim().toLowerCase();
+            const naBusca =
+              !termo ||
+              [professora.nome, professora.email, professora.escola]
+                .filter(Boolean)
+                .some((campo) => campo.toLowerCase().includes(termo));
+            return noFiltro && naBusca;
+          })
+          .map((professora) => {
           const status = String(
             professora.status || "pendente"
           ).toLowerCase();
 
           const pendente = status === "pendente";
+          const aprovada = ["aprovada", "aprovado"].includes(status);
 
           return (
             <article
@@ -640,6 +767,31 @@ export default function Admin({ onVoltar }) {
                   </button>
                 </>
               )}
+
+              {aprovada && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    atualizarStatusProfessora(
+                      professora,
+                      "rejeitada"
+                    )
+                  }
+                  style={estiloBotao}
+                >
+                  Revogar acesso
+                </button>
+              )}
+
+              {!aprovada && (
+                <button
+                  type="button"
+                  onClick={() => excluirProfessora(professora)}
+                  style={estiloBotao}
+                >
+                  Excluir cadastro
+                </button>
+              )}
             </article>
           );
         })}
@@ -648,7 +800,7 @@ export default function Admin({ onVoltar }) {
       <hr style={{ margin: "28px 0" }} />
 
       {/* FORMULÁRIO DE PLANEJAMENTO */}
-      <form onSubmit={salvar}>
+      <form id="form-planejamento" onSubmit={(e) => salvar(e, false)}>
         <h3>
           {form.id
             ? "Editar planejamento"
@@ -701,7 +853,6 @@ export default function Admin({ onVoltar }) {
         <label>Foco pedagógico</label>
 
         <textarea
-          required
           value={form.foco}
           onChange={(e) =>
             atualizarCampo("foco", e.target.value)
@@ -709,6 +860,11 @@ export default function Admin({ onVoltar }) {
           style={estiloInput}
           rows={3}
         />
+
+        <details style={{ marginBottom: 14 }}>
+          <summary style={{ cursor: "pointer", fontWeight: "bold" }}>
+            Mais opções (duração, dica e atenção)
+          </summary>
 
         <label>Duração sugerida</label>
 
@@ -743,7 +899,10 @@ export default function Admin({ onVoltar }) {
           rows={3}
         />
 
+        </details>
+
         <h3>Atividades de segunda a sexta</h3>
+        <p>Toque em um dia para abrir. Você pode salvar como rascunho e completar depois.</p>
 
         {form.dias.map((dia, i) => (
           <fieldset
@@ -755,12 +914,28 @@ export default function Admin({ onVoltar }) {
               marginBottom: 16,
             }}
           >
-            <legend>{DIAS[i]}</legend>
+            <legend>
+              <button
+                type="button"
+                onClick={() =>
+                  setDiasAbertos((atual) =>
+                    atual.map((aberto, j) => (j === i ? !aberto : aberto))
+                  )
+                }
+                style={{ ...estiloBotao, fontWeight: "bold" }}
+              >
+                {diasAbertos[i] ? "▾" : "▸"} {DIAS[i]}
+                {dia.nome ? ` — ${dia.nome}` : ""}
+                {dia.nome && dia.objetivo ? " ✓" : ""}
+              </button>
+            </legend>
+
+            {diasAbertos[i] && (
+              <>
 
             <label>Nome da atividade</label>
 
             <input
-              required
               value={dia.nome || ""}
               onChange={(e) =>
                 atualizarDia(i, "nome", e.target.value)
@@ -825,6 +1000,8 @@ export default function Admin({ onVoltar }) {
               style={estiloInput}
               rows={2}
             />
+              </>
+            )}
           </fieldset>
         ))}
 
@@ -844,15 +1021,21 @@ export default function Admin({ onVoltar }) {
 
         <div style={{ marginTop: 16 }}>
           <button
-            type="submit"
+            type="button"
             disabled={salvando}
+            onClick={() => salvar(null, false)}
             style={estiloBotao}
           >
-            {salvando
-              ? "Salvando..."
-              : form.id
-                ? "Salvar alterações"
-                : "Cadastrar planejamento"}
+            {salvando ? "Salvando..." : "Salvar rascunho"}
+          </button>
+
+          <button
+            type="button"
+            disabled={salvando}
+            onClick={() => salvar(null, true)}
+            style={estiloBotao}
+          >
+            {salvando ? "Salvando..." : "Salvar e publicar"}
           </button>
 
           {form.id && (
@@ -917,6 +1100,14 @@ export default function Admin({ onVoltar }) {
             style={estiloBotao}
           >
             Editar
+          </button>
+
+          <button
+            type="button"
+            onClick={() => duplicarAtividade(item)}
+            style={estiloBotao}
+          >
+            Duplicar
           </button>
 
           <button

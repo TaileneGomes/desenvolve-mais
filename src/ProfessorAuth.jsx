@@ -2,8 +2,9 @@
 import { useEffect, useState } from "react";
 import { supabase } from "./supabase.js";
 import "./ProfessorAuth.css";
+import { VERSAO_PRIVACIDADE } from "./privacidade.js";
 
-export default function ProfessorAuth({ onAcessoLiberado }) {
+export default function ProfessorAuth({ onAcessoLiberado, onAbrirPrivacidade }) {
   // Identifica se a página foi aberta pelo link de recuperação.
   const parametros = new URLSearchParams(window.location.search);
   const hash = window.location.hash;
@@ -34,6 +35,7 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
   );
 
   const [carregando, setCarregando] = useState(false);
+  const [aceitouPrivacidade, setAceitouPrivacidade] = useState(false);
 
   // Detecta o evento de recuperação enviado pelo Supabase.
   useEffect(() => {
@@ -63,6 +65,14 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
       return "E-mail ou senha incorretos. Confira os dados ou recupere sua senha.";
     }
 
+    if (
+      original.includes("invalid email") ||
+      original.includes("email address") && original.includes("invalid") ||
+      original.includes("unable to validate email")
+    ) {
+      return "Confira o e-mail informado: ele parece inválido.";
+    }
+
     if (original.includes("email not confirmed")) {
       return "Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada.";
     }
@@ -72,7 +82,7 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
     }
 
     if (original.includes("password should be at least")) {
-      return "A senha precisa ter pelo menos 6 caracteres.";
+      return "A senha precisa ter pelo menos 8 caracteres.";
     }
 
     if (original.includes("rate limit")) {
@@ -88,8 +98,9 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
 
     if (
       original.includes("expired") ||
-      original.includes("invalid") ||
-      original.includes("token")
+      original.includes("otp_expired") ||
+      original.includes("token has expired") ||
+      original.includes("invalid token")
     ) {
       return "O link de recuperação expirou ou é inválido. Solicite um novo link.";
     }
@@ -137,6 +148,14 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
   async function cadastrar(e) {
     e.preventDefault();
 
+    if (!aceitouPrivacidade) {
+      setMensagem(
+        "Para solicitar cadastro, confirme que leu o aviso de privacidade."
+      );
+      setTipoMensagem("erro");
+      return;
+    }
+
     setMensagem("");
     setCarregando(true);
 
@@ -149,6 +168,8 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
             nome: nome.trim(),
             escola: escola.trim(),
             perfil: "professora",
+            privacidade_versao: VERSAO_PRIVACIDADE,
+            privacidade_aceita_em: new Date().toISOString(),
           },
         },
       });
@@ -258,9 +279,9 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
 
     setMensagem("");
 
-    if (novaSenha.length < 6) {
+    if (novaSenha.length < 8) {
       setMensagem(
-        "A nova senha precisa ter pelo menos 6 caracteres."
+        "A nova senha precisa ter pelo menos 8 caracteres."
       );
 
       setTipoMensagem("erro");
@@ -360,8 +381,8 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
                 type={mostrarNovaSenha ? "text" : "password"}
                 value={novaSenha}
                 onChange={(e) => setNovaSenha(e.target.value)}
-                placeholder="Digite sua nova senha"
-                minLength={6}
+                placeholder="Digite sua nova senha (mínimo de 8 caracteres)"
+                minLength={8}
                 autoComplete="new-password"
                 required
               />
@@ -437,8 +458,12 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
                 type={mostrarSenha ? "text" : "password"}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                placeholder="Mínimo de 6 caracteres"
-                minLength={6}
+                placeholder={
+                  modo === "cadastro"
+                    ? "Mínimo de 8 caracteres"
+                    : "Sua senha"
+                }
+                minLength={modo === "cadastro" ? 8 : undefined}
                 autoComplete={
                   modo === "login"
                     ? "current-password"
@@ -461,6 +486,38 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
               </button>
             </div>
 
+            {modo === "cadastro" && (
+              <label
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "flex-start",
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                  marginTop: 12
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={aceitouPrivacidade}
+                  onChange={(e) => setAceitouPrivacidade(e.target.checked)}
+                  required
+                />
+                <span>
+                  Li o{" "}
+                  <button
+                    type="button"
+                    className="prof-auth-link"
+                    onClick={onAbrirPrivacidade}
+                  >
+                    aviso de privacidade
+                  </button>{" "}
+                  e só cadastrarei crianças com autorização da escola/
+                  responsáveis, registrando apenas o necessário.
+                </span>
+              </label>
+            )}
+
             <button type="submit" disabled={carregando}>
               {carregando
                 ? "Aguarde..."
@@ -468,6 +525,13 @@ export default function ProfessorAuth({ onAcessoLiberado }) {
                   ? "Entrar na minha área →"
                   : "Solicitar cadastro"}
             </button>
+
+            {modo === "login" && (
+              <p style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                Em computador compartilhado, sempre saia da conta ao
+                terminar de usar.
+              </p>
+            )}
           </form>
         )}
 

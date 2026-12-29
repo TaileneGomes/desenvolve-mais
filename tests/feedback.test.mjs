@@ -7,7 +7,7 @@ const ok = { nome: "  Maria Silva ", tipo: "Elogio", avaliacao: "5", texto: " Mu
 
 test("monta a linha com os nomes de coluna do banco e aparas", () => {
   const { linha } = montarLinha(ok);
-  assert.deepEqual(linha, { nome_professora: "Maria Silva", feedback: "Muito bom", tipo_feedback: "Elogio", avaliacao: 5 });
+  assert.deepEqual(linha, { nome_professora: "Maria Silva", feedback: "Muito bom", tipo_feedback: "Elogio", avaliacao: 5, publicado: false, status: "pendente" });
 });
 
 test("rejeita campos vazios, tipo e nota inválidos", () => {
@@ -29,7 +29,7 @@ test("erro de RLS vira mensagem clara", async () => {
   const cliente = { from: () => ({ insert: async () => ({ error: { code: "42501", message: "new row violates row-level security policy" } }) }) };
   const r = await enviarFeedback(cliente, ok);
   assert.equal(r.ok, false);
-  assert.match(r.mensagem, /permiss/i);
+  assert.match(r.mensagem, /banco recusou|política/i);
 });
 
 test("coluna errada e rede fora do ar", async () => {

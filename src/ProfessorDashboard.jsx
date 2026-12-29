@@ -372,6 +372,7 @@ export default function ProfessorDashboard({ professora, onSair }) {
   const [alunoSelecionado, setAlunoSelecionado] = useState(null);
   const [busca, setBusca] = useState("");
   const [mostrarFormulario, setMostrarFormulario] = useState(false);
+  const [autorizacaoCrianca, setAutorizacaoCrianca] = useState(false);
 
   const [registros, setRegistros] = useState([]);
   const [carregandoRegistros, setCarregandoRegistros] = useState(false);
@@ -404,7 +405,7 @@ export default function ProfessorDashboard({ professora, onSair }) {
     try {
       const { data, error } = await supabase
         .from("alunos")
-        .select("*")
+        .select("id, professora_user_id, nome, data_nascimento, escola, turma, observacoes, ativo")
         .eq("professora_user_id", professora.user_id)
         .order("nome", { ascending: true });
 
@@ -412,7 +413,7 @@ export default function ProfessorDashboard({ professora, onSair }) {
 
       setAlunos(data || []);
     } catch (error) {
-      console.error("Erro ao carregar alunos:", error);
+      console.error("Erro ao carregar alunos:", error?.code || "sem código");
       setErro("Não foi possível carregar os alunos. Verifique suas permissões.");
     } finally {
       setCarregando(false);
@@ -433,7 +434,7 @@ export default function ProfessorDashboard({ professora, onSair }) {
     try {
       const { data, error } = await supabase
         .from("registros_desenvolvimento")
-        .select("*")
+        .select("id, aluno_id, professora_user_id, faixa_etaria, data_avaliacao, respostas, sinais_alerta, observacoes, acompanhamento")
         .eq("aluno_id", aluno.id)
         .eq("professora_user_id", professora.user_id)
         .order("data_avaliacao", { ascending: false });
@@ -442,7 +443,7 @@ export default function ProfessorDashboard({ professora, onSair }) {
 
       setRegistros(data || []);
     } catch (error) {
-      console.error("Erro ao carregar histórico:", error);
+      console.error("Erro ao carregar histórico:", error?.code || "sem código");
       setErro("Não foi possível carregar o histórico deste aluno.");
     } finally {
       setCarregandoRegistros(false);
@@ -481,6 +482,13 @@ export default function ProfessorDashboard({ professora, onSair }) {
       return;
     }
 
+    if (!autorizacaoCrianca) {
+      setErro(
+        "Confirme a autorização da escola/responsáveis para cadastrar a criança."
+      );
+      return;
+    }
+
     setSalvando(true);
 
     try {
@@ -506,11 +514,12 @@ export default function ProfessorDashboard({ professora, onSair }) {
       });
 
       setMostrarFormulario(false);
+      setAutorizacaoCrianca(false);
       setMensagem("Aluno cadastrado com sucesso!");
 
       await carregarAlunos();
     } catch (error) {
-      console.error("Erro ao cadastrar aluno:", error);
+      console.error("Erro ao cadastrar aluno:", error?.code || "sem código");
       setErro("Não foi possível cadastrar o aluno. Confira seu acesso.");
     } finally {
       setSalvando(false);
@@ -552,8 +561,91 @@ export default function ProfessorDashboard({ professora, onSair }) {
 
       await carregarAlunos();
     } catch (error) {
-      console.error("Erro ao alterar status:", error);
+      console.error("Erro ao alterar status:", error?.code || "sem código");
       setErro("Não foi possível atualizar o cadastro.");
+    }
+  }
+
+  // Exporta cadastro + fichas da criança em JSON (direito de acesso).
+  async function exportarAluno(aluno) {
+    setErro("");
+    setMensagem("");
+    try {
+      const { data, error } = await supabase
+        .from("registros_desenvolvimento")
+        .select("id, faixa_etaria, data_avaliacao, respostas, sinais_alerta, observacoes, acompanhamento")
+        .eq("aluno_id", aluno.id)
+        .eq("professora_user_id", professora.user_id)
+        .order("data_avaliacao", { ascending: true });
+      if (error) throw error;
+
+      const conteudo = JSON.stringify(
+        {
+          exportado_em: new Date().toISOString(),
+          aluno: {
+            nome: aluno.nome,
+            data_nascimento: aluno.data_nascimento,
+            escola: aluno.escola,
+            turma: aluno.turma,
+            observacoes: aluno.observacoes,
+            ativo: aluno.ativo
+          },
+          fichas: data || []
+        },
+        null,
+        2
+      );
+      const url = URL.createObjectURL(
+        new Blob([conteudo], { type: "application/json" })
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "desenvolve-mais-dados-aluno.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      setMensagem("Dados exportados. Guarde o arquivo em local seguro.");
+    } catch (error) {
+      console.error("Erro ao exportar aluno:", error?.code || "sem código");
+      setErro("Não foi possível exportar os dados desta criança.");
+    }
+  }
+
+  // Exclui definitivamente cadastro e fichas (direito de eliminação).
+  async function excluirAluno(aluno) {
+    const confirmou = window.confirm(
+      `Excluir DEFINITIVAMENTE o cadastro e todas as fichas de ${aluno.nome}? ` +
+        "Isso não pode ser desfeito. Para apenas pausar, use Inativar."
+    );
+    if (!confirmou) return;
+
+    setErro("");
+    setMensagem("");
+    try {
+      const { error: erroFichas } = await supabase
+        .from("registros_desenvolvimento")
+        .delete()
+        .eq("aluno_id", aluno.id)
+        .eq("professora_user_id", professora.user_id);
+      if (erroFichas) throw erroFichas;
+
+      const { error: erroAluno } = await supabase
+        .from("alunos")
+        .delete()
+        .eq("id", aluno.id)
+        .eq("professora_user_id", professora.user_id);
+      if (erroAluno) throw erroAluno;
+
+      setAlunoSelecionado(null);
+      setRegistros([]);
+      setAba("alunos");
+      setMensagem("Cadastro e fichas excluídos definitivamente.");
+      await carregarAlunos();
+    } catch (error) {
+      console.error("Erro ao excluir aluno:", error?.code || "sem código");
+      setErro(
+        "Não foi possível excluir. Verifique se as regras de exclusão " +
+          "(supabase/seguranca-rls.sql) já foram aplicadas no banco."
+      );
     }
   }
 
@@ -641,7 +733,7 @@ export default function ProfessorDashboard({ professora, onSair }) {
       await carregarRegistros(alunoSelecionado);
       setAba("historico");
     } catch (error) {
-      console.error("Erro ao salvar ficha:", error);
+      console.error("Erro ao salvar ficha:", error?.code || "sem código");
       setErro(
         "Não foi possível salvar a ficha. Verifique as permissões da tabela registros_desenvolvimento."
       );
@@ -963,14 +1055,39 @@ export default function ProfessorDashboard({ professora, onSair }) {
                 onChange={atualizarCampo}
               />
 
-              <label style={estilos.label}>Observações</label>
+              <label style={estilos.label}>Observações (opcional)</label>
               <textarea
                 style={estilos.input}
                 name="observacoes"
                 rows={3}
+                maxLength={1000}
+                placeholder="Só o necessário para o acompanhamento. Não inclua CPF, endereço, telefone ou diagnóstico."
                 value={form.observacoes}
                 onChange={atualizarCampo}
               />
+
+              <label
+                style={{
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "flex-start",
+                  fontSize: 13,
+                  lineHeight: 1.5,
+                  marginTop: 12
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={autorizacaoCrianca}
+                  onChange={e => setAutorizacaoCrianca(e.target.checked)}
+                  required
+                />
+                <span>
+                  Confirmo que a escola tem autorização dos responsáveis
+                  (ou outra base válida) para este cadastro e que vou
+                  registrar apenas o necessário.
+                </span>
+              </label>
 
               <button
                 style={estilos.botao}
@@ -1131,6 +1248,20 @@ export default function ProfessorDashboard({ professora, onSair }) {
               }}
             >
               Consultar histórico
+            </button>
+
+            <button
+              style={estilos.botao}
+              onClick={() => exportarAluno(alunoSelecionado)}
+            >
+              Exportar dados
+            </button>
+
+            <button
+              style={{ ...estilos.botao, background: "#B42318" }}
+              onClick={() => excluirAluno(alunoSelecionado)}
+            >
+              Excluir definitivamente
             </button>
           </div>
         </section>

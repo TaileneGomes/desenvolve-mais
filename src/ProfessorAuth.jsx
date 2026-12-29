@@ -65,6 +65,14 @@ export default function ProfessorAuth({ onAcessoLiberado, onAbrirPrivacidade }) 
       return "E-mail ou senha incorretos. Confira os dados ou recupere sua senha.";
     }
 
+    if (
+      original.includes("invalid email") ||
+      original.includes("email address") && original.includes("invalid") ||
+      original.includes("unable to validate email")
+    ) {
+      return "Confira o e-mail informado: ele parece inválido.";
+    }
+
     if (original.includes("email not confirmed")) {
       return "Seu e-mail ainda não foi confirmado. Verifique sua caixa de entrada.";
     }
@@ -90,8 +98,9 @@ export default function ProfessorAuth({ onAcessoLiberado, onAbrirPrivacidade }) 
 
     if (
       original.includes("expired") ||
-      original.includes("invalid") ||
-      original.includes("token")
+      original.includes("otp_expired") ||
+      original.includes("token has expired") ||
+      original.includes("invalid token")
     ) {
       return "O link de recuperação expirou ou é inválido. Solicite um novo link.";
     }

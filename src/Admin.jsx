@@ -177,7 +177,14 @@ export default function Admin({ onVoltar }) {
 
   // APROVAR OU REJEITAR PROFESSORA
   async function atualizarStatusProfessora(professora, novoStatus) {
-    const acao = novoStatus === "aprovada" ? "aprovar" : "rejeitar";
+    const acao =
+      novoStatus === "aprovada"
+        ? "aprovar"
+        : ["aprovada", "aprovado"].includes(
+              String(professora.status || "").toLowerCase()
+            )
+          ? "revogar o acesso de"
+          : "rejeitar";
 
     const confirmar = window.confirm(
       `Deseja ${acao} o cadastro de ${professora.nome || professora.email}?`
@@ -185,22 +192,64 @@ export default function Admin({ onVoltar }) {
 
     if (!confirmar) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("professoras")
       .update({ status: novoStatus })
-      .eq("user_id", professora.user_id);
+      .eq("user_id", professora.user_id)
+      .select("user_id, status");
 
     if (error) {
       setMensagem("Erro ao atualizar cadastro: " + error.message);
       return;
     }
 
+    if (!data?.length) {
+      setMensagem(
+        "O banco não atualizou o cadastro. Confira se sua conta continua como administradora e tente novamente."
+      );
+      return;
+    }
+
     setMensagem(
       novoStatus === "aprovada"
         ? "Professora aprovada. Ela já pode acessar a área da professora."
-        : "Cadastro rejeitado."
+        : acao.startsWith("revogar")
+          ? "Acesso revogado. O cadastro ficou como rejeitado."
+          : "Cadastro rejeitado."
     );
 
+    await carregarProfessoras();
+  }
+
+  // EXCLUIR CADASTRO DE PROFESSORA
+  async function excluirProfessora(professora) {
+    const confirmar = window.confirm(
+      `Excluir definitivamente o cadastro de ${professora.nome || professora.email}? ` +
+        "Isso remove o cadastro da lista e a pessoa perde o acesso à área da professora. " +
+        "A conta de login continua existindo no Supabase Auth."
+    );
+
+    if (!confirmar) return;
+
+    const { data, error } = await supabase
+      .from("professoras")
+      .delete()
+      .eq("user_id", professora.user_id)
+      .select("user_id");
+
+    if (error) {
+      setMensagem("Erro ao excluir cadastro: " + error.message);
+      return;
+    }
+
+    if (!data?.length) {
+      setMensagem(
+        "O banco não excluiu o cadastro. Confira se o ajuste de exclusão já foi aplicado no Supabase."
+      );
+      return;
+    }
+
+    setMensagem("Cadastro excluído.");
     await carregarProfessoras();
   }
 
@@ -586,6 +635,7 @@ export default function Admin({ onVoltar }) {
           ).toLowerCase();
 
           const pendente = status === "pendente";
+          const aprovada = ["aprovada", "aprovado"].includes(status);
 
           return (
             <article
@@ -639,6 +689,31 @@ export default function Admin({ onVoltar }) {
                     Rejeitar cadastro
                   </button>
                 </>
+              )}
+
+              {aprovada && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    atualizarStatusProfessora(
+                      professora,
+                      "rejeitada"
+                    )
+                  }
+                  style={estiloBotao}
+                >
+                  Revogar acesso
+                </button>
+              )}
+
+              {!aprovada && (
+                <button
+                  type="button"
+                  onClick={() => excluirProfessora(professora)}
+                  style={estiloBotao}
+                >
+                  Excluir cadastro
+                </button>
               )}
             </article>
           );

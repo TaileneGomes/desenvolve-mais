@@ -23,9 +23,11 @@ dados de outro é o RLS, não o código da tela.
       feedback sem moderação removida, DELETE liberado para
       alunos/fichas/feedback, TRUNCATE revogado, um gatilho de
       cadastro restante.
-- [ ] Rodar `supabase/ajustes-admin-professoras.sql`: garante que o
+- [x] Rodar `supabase/ajustes-admin-professoras.sql`: garante que o
       status aceita `rejeitada` e que somente admin exclui cadastro
       de professora (botões Rejeitar/Revogar/Excluir no painel).
+      Aplicado em 2026-12-29; rejeitar cadastro de teste funcionou
+      no app publicado.
 - [ ] Testar com contas fictícias: visitante, professora pendente,
       professora aprovada (tentar ler criança de outra conta deve
       falhar) e admin (não deve ler fichas).
